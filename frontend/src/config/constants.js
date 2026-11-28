@@ -59,11 +59,11 @@ export const MAX_AVATAR_BYTES = 200 * 1024;
 // Nama dan titik tengah gedung dari OpenStreetMap.
 export const CAMPUS_PLACES = [
   { id: 'direktorat', name: 'Direktorat', short: 'Direktorat', lat: -6.40827, lng: 108.28155 },
-  { id: 'informatika', name: 'Gedung Teknik Informatika', short: 'Informatika', lat: -6.40798, lng: 108.28104 },
+  { id: 'informatika', name: 'Gedung Teknik Informatika', short: 'JTI', lat: -6.40798, lng: 108.28104 },
   { id: 'mesin', name: 'Gedung Praktik Teknik Mesin dan Manufaktur', short: 'Teknik Mesin', lat: -6.40886, lng: 108.28071 },
-  { id: 'pendingin', name: 'Gedung Praktik Teknik Pendingin dan Tata Udara', short: 'Pendingin', lat: -6.40887, lng: 108.28102 },
+  { id: 'pendingin', name: 'Gedung Praktik Teknik Pendingin dan Tata Udara', short: 'Teknik Pendingin', lat: -6.40887, lng: 108.28102 },
   { id: 'ruang-kelas', name: 'Ruang Kelas', short: 'Ruang kelas', lat: -6.40826, lng: 108.28064 },
-  { id: 'student-center', name: 'Student Center Tower', short: 'Student Center', lat: -6.40914, lng: 108.28164 },
+  { id: 'student-center', name: 'Student Center Tower', short: 'GSC', lat: -6.40914, lng: 108.28164 },
   { id: 'kantin', name: 'Kantin', short: 'Kantin', lat: -6.40779, lng: 108.28055 },
 ];
 
