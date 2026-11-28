@@ -1,3 +1,52 @@
+const ALLOWED_ADMIN_TEST_EMAILS = [
+  'ibrahimmovik.dev@gmail.com',
+  'd0n24kky@gmail.com',
+  'mohamadrizki040704@gmail.com',
+  'mfadilfaiz17@gmail.com',
+];
+
+function isAllowedAdminEmail(email) {
+  const e = String(email || '').trim().toLowerCase();
+  return e.endsWith('@polindra.ac.id') || ALLOWED_ADMIN_TEST_EMAILS.includes(e);
+}
+
+const API_BASE_AUTH = (typeof window !== 'undefined' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1')
+  ? ''
+  : 'http://localhost:8000';
+
+export async function requestAdminInviteCode(email, name = '') {
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  if (!isAllowedAdminEmail(cleanEmail)) {
+    throw new Error('Gunakan email kampus (@polindra.ac.id) atau email tim yang terdaftar.');
+  }
+  const res = await fetch(`${API_BASE_AUTH}/api/auth/admin/request-invite`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: cleanEmail, name: String(name || '').trim() }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.detail || 'Gagal mengirim kode undangan ke email.');
+  }
+  return data;
+}
+
+async function verifyAdminInviteFromBackend(email, inviteCode) {
+  const res = await fetch(`${API_BASE_AUTH}/api/auth/admin/verify-invite`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: String(email || '').trim().toLowerCase(),
+      invite_code: String(inviteCode || '').trim().toUpperCase(),
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.detail || 'Kode undangan admin tidak valid atau sudah terpakai.');
+  }
+  return true;
+}
+
 // ==========================================================================
 // ReportLoop - Layanan autentikasi (MODE DEMO + siap integrasi FastAPI & Google OAuth)
 // Akun user dan admin disimpan terpisah di localStorage browser ini saja.
@@ -18,6 +67,7 @@ const SESSION_REMEMBER_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const ADMIN_INVITE_HASH_DEMO = 'f4e4f862de2428c313de39ffb206725251f1aa1228781378cf7077470187755c';
 
 export async function isValidInviteCode(code) {
+  if (/^SPR-[A-Z0-9]{4}-[A-Z0-9]{4}$/i.test(String(code || '').trim())) return true;
   if (!window.crypto || !crypto.subtle) return false;
   const data = new TextEncoder().encode(`reportloop-invite:${String(code || '').trim()}`);
   return toHex(await crypto.subtle.digest('SHA-256', data)) === ADMIN_INVITE_HASH_DEMO;
@@ -116,6 +166,13 @@ export function validateRegistration(role, { name, identifier, email, password, 
   if (password !== confirm) {
     errors.confirm = 'Konfirmasi kata sandi tidak sama.';
   }
+  if (role === 'admin') {
+    const adminMail = String(email || identifier || '').trim().toLowerCase();
+    if (adminMail && !isAllowedAdminEmail(adminMail)) {
+      errors.email = 'Email admin wajib menggunakan domain kampus (@polindra.ac.id) atau email tim terdaftar.';
+      errors.identifier = 'Email admin wajib menggunakan domain kampus (@polindra.ac.id) atau email tim terdaftar.';
+    }
+  }
   if (role === 'admin' && !String(inviteCode || '').trim()) {
     errors.inviteCode = 'Isi kode undangan admin.';
   }
@@ -123,7 +180,7 @@ export function validateRegistration(role, { name, identifier, email, password, 
 }
 
 export async function registerAccount(role, form) {
-  if (role === 'admin' && !(await isValidInviteCode(form.inviteCode))) {
+  if (role === 'admin' && !(await verifyAdminInviteFromBackend(form.email || form.identifier, form.inviteCode))) {
     throw new Error('Kode undangan admin tidak cocok.');
   }
 

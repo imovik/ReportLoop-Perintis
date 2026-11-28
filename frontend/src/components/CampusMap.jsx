@@ -12,6 +12,17 @@ function escapePopupText(value) {
     .replace(/'/g, '&#39;');
 }
 
+function isPointInsideCampus(lat, lng, polygon = CAMPUS_BOUNDARY) {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const [yi, xi] = polygon[i];
+    const [yj, xj] = polygon[j];
+    const intersect = ((yi > lat) !== (yj > lat)) && (lng < ((xj - xi) * (lat - yi)) / ((yj - yi) || 1e-12) + xi);
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
 export function CampusMap({
   reports = [],
   selectedCoords = null,
@@ -24,6 +35,7 @@ export function CampusMap({
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const targetMarkerRef = useRef(null);
+  const lastValidLatLngRef = useRef({ lat: -6.40827, lng: 108.28155 });
   const reportMarkersLayerRef = useRef(null);
   const reportsRef = useRef(reports);
   reportsRef.current = reports;
@@ -92,13 +104,33 @@ export function CampusMap({
 
       marker.bindPopup('<b>Titik laporan baru</b><br/>Geser pin atau klik peta untuk memindahkan.');
 
+      lastValidLatLngRef.current = { lat: initialLat, lng: initialLng };
+
       marker.on('dragend', (e) => {
         const pos = e.target.getLatLng();
+        if (!isPointInsideCampus(pos.lat, pos.lng)) {
+          marker.setLatLng([lastValidLatLngRef.current.lat, lastValidLatLngRef.current.lng]);
+          L.popup()
+            .setLatLng([pos.lat, pos.lng])
+            .setContent("<b>Di luar area kampus!</b><br/>Titik laporan harus di dalam zona Polindra.")
+            .openOn(map);
+          return;
+        }
+        lastValidLatLngRef.current = { lat: pos.lat, lng: pos.lng };
         onSelectCoordsRef.current?.(pos.lat, pos.lng);
       });
 
       map.on('click', (e) => {
-        onSelectCoordsRef.current?.(e.latlng.lat, e.latlng.lng);
+        const { lat, lng } = e.latlng;
+        if (!isPointInsideCampus(lat, lng)) {
+          L.popup()
+            .setLatLng([lat, lng])
+            .setContent("<b>Di luar area kampus!</b><br/>Pilih titik di dalam garis biru Polindra.")
+            .openOn(map);
+          return;
+        }
+        lastValidLatLngRef.current = { lat, lng };
+        onSelectCoordsRef.current?.(lat, lng);
       });
 
       targetMarkerRef.current = marker;
@@ -121,6 +153,7 @@ export function CampusMap({
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
     const current = marker.getLatLng();
     if (Math.abs(current.lat - lat) > 1e-6 || Math.abs(current.lng - lng) > 1e-6) {
+      if (isPointInsideCampus(lat, lng)) { lastValidLatLngRef.current = { lat, lng }; }
       marker.setLatLng([lat, lng]);
     }
   }, [selectedCoords]);

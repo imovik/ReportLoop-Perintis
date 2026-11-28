@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import {useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AuthShell } from '../../components/AuthShell.jsx';
 import { PasswordField } from '../../components/PasswordField.jsx';
-import { registerAccount, validateRegistration } from '../../services/auth.js';
+import {registerAccount, validateRegistration, requestAdminInviteCode } from '../../services/auth.js';
 import { useAppStore } from '../../store/useAppStore.js';
 
 export function AdminRegisterPage() {
@@ -16,6 +16,30 @@ export function AdminRegisterPage() {
     confirm: '',
     inviteCode: '',
   });
+  const [sendingInvite, setSendingInvite] = useState(false);
+  const [inviteNotice, setInviteNotice] = useState('');
+  const [inviteCooldown, setInviteCooldown] = useState(0);
+
+  useEffect(() => {
+    if (inviteCooldown <= 0) return;
+    const timer = setTimeout(() => setInviteCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [inviteCooldown]);
+
+  const handleRequestInvite = async () => {
+    setInviteNotice('');
+    try {
+      setSendingInvite(true);
+      const res = await requestAdminInviteCode(form.identifier, form.name);
+      setInviteNotice(res.message || 'Kode undangan unik telah dikirim.');
+      setInviteCooldown(45);
+    } catch (err) {
+      setInviteNotice(err.message || 'Gagal mengirim kode undangan.');
+    } finally {
+      setSendingInvite(false);
+    }
+  };
+
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -121,7 +145,8 @@ export function AdminRegisterPage() {
             <label htmlFor="admin-reg-invite" className="label">
               Kode Undangan Admin
             </label>
-            <input
+            <div className="flex flex-col gap-2">
+  <input
               id="admin-reg-invite"
               name="inviteCode"
               type="text"
@@ -132,7 +157,19 @@ export function AdminRegisterPage() {
               aria-describedby={fieldErrors.inviteCode ? 'admin-reg-invite-error' : undefined}
               className="field font-mono"
               disabled={submitting}
-            />
+             maxLength={24} />
+  <button
+    type="button"
+    onClick={handleRequestInvite}
+    disabled={sendingInvite || inviteCooldown > 0}
+    className="w-full px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white transition"
+  >
+    {sendingInvite ? 'Mengirim...' : inviteCooldown > 0 ? `Kirim Ulang (${inviteCooldown}d)` : 'Kirim Kode ke Email'}
+  </button>
+  {inviteNotice && (
+    <p className="text-xs font-medium text-blue-400">{inviteNotice}</p>
+  )}
+</div>
             {fieldErrors.inviteCode && (
               <p id="admin-reg-invite-error" className="error-text">
                 {fieldErrors.inviteCode}
