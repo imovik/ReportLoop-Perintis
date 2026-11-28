@@ -15,7 +15,7 @@ from psycopg.rows import dict_row
 from pydantic import BaseModel
 
 from exif_validator import validate_photo_freshness
-from nlp_classifier import classify_issue
+from nlp_classifier import classify_issue, classify_issue_detailed
 
 load_dotenv()
 
@@ -431,6 +431,43 @@ def list_reports(
         return cur.fetchall()
 
 
+# Zona Geofencing Kampus Polindra — OpenStreetMap (way 577826286), sinkron dengan frontend/src/config/constants.js
+POLINDRA_CAMPUS_POLYGON = [
+    (-6.4077025, 108.2799465),
+    (-6.4086941, 108.2800055),
+    (-6.4096536, 108.2800753),
+    (-6.4096270, 108.2820494),
+    (-6.4087165, 108.2821911),
+    (-6.4086164, 108.2827406),
+    (-6.4072707, 108.2827414),
+    (-6.4073363, 108.2817589),
+    (-6.4076297, 108.2817432),
+    (-6.4076223, 108.2809755),
+]
+
+def _is_inside_polindra(lat: float, lng: float) -> bool:
+    inside = False
+    n = len(POLINDRA_CAMPUS_POLYGON)
+    j = n - 1
+    for i in range(n):
+        yi, xi = POLINDRA_CAMPUS_POLYGON[i]
+        yj, xj = POLINDRA_CAMPUS_POLYGON[j]
+        intersect = ((yi > lat) != (yj > lat)) and (
+            lng < (xj - xi) * (lat - yi) / ((yj - yi) or 1e-12) + xi
+        )
+        if intersect:
+            inside = not inside
+        j = i
+    return inside
+
+class _NlpPreviewPayload(BaseModel):
+    title: str = ""
+    description: str = ""
+
+@app.post("/api/nlp/preview")
+def preview_nlp_classification(payload: _NlpPreviewPayload):
+    return classify_issue_detailed(payload.title, payload.description)
+
 @app.post("/api/reports", status_code=201)
 async def create_report(
     title: str = Form(...),
@@ -441,6 +478,16 @@ async def create_report(
     photo: UploadFile = File(...),
     user: Optional[dict] = Depends(get_optional_user),
 ):
+    if not _is_inside_polindra(latitude, longitude):
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "error": "OUTSIDE_CAMPUS_GEOFENCE",
+                "code": "OUTSIDE_CAMPUS_GEOFENCE",
+                "message": "Titik lokasi berada di luar area kampus Politeknik Negeri Indramayu.",
+            },
+        )
+
     image_bytes = await photo.read()
     is_fresh, verification_label, captured_at, age_hours = validate_photo_freshness(image_bytes)
     if not is_fresh:
