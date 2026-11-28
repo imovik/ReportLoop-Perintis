@@ -13,3 +13,4 @@ backend/admin_invites_store.json
 __pycache__/
 *.pyc
 backend/uploads/*
+.vscode/
