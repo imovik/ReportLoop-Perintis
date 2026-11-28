@@ -62,7 +62,7 @@ export const CAMPUS_PLACES = [
   { id: 'informatika', name: 'Gedung Teknik Informatika', short: 'JTI', lat: -6.40798, lng: 108.28104 },
   { id: 'mesin', name: 'Gedung Praktik Teknik Mesin dan Manufaktur', short: 'Teknik Mesin', lat: -6.40886, lng: 108.28071 },
   { id: 'pendingin', name: 'Gedung Praktik Teknik Pendingin dan Tata Udara', short: 'Teknik Pendingin', lat: -6.40887, lng: 108.28102 },
-  { id: 'ruang-kelas', name: 'Ruang Kelas', short: 'Ruang kelas', lat: -6.40826, lng: 108.28064 },
+  { id: 'keperawatan', name: 'Gedung Keperawatan', short: 'Keperawatan', lat: -6.40826, lng: 108.28064 },
   { id: 'student-center', name: 'Student Center Tower', short: 'GSC', lat: -6.40914, lng: 108.28164 },
   { id: 'kantin', name: 'Kantin', short: 'Kantin', lat: -6.40779, lng: 108.28055 },
 ];

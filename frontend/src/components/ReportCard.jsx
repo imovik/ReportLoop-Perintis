@@ -8,6 +8,7 @@ import {
   CATEGORY_LABEL,
 } from '../lib/badges.js';
 import { AdminTrackingBox } from './AdminTrackingBox.jsx';
+import { PhotoLightbox } from './PhotoLightbox.jsx';
 
 export function ReportCard({
   report,
@@ -18,6 +19,7 @@ export function ReportCard({
   onToggleUpvote,
 }) {
   const [imgFailed, setImgFailed] = useState(false);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
 
   const resolvedPhotoSrc = report?.photo_url
     ? report.photo_url.startsWith('/uploads')
@@ -27,6 +29,7 @@ export function ReportCard({
 
   useEffect(() => {
     setImgFailed(false);
+    setLightboxOpen(false);
   }, [resolvedPhotoSrc]);
 
   if (!report) return null;
@@ -39,16 +42,32 @@ export function ReportCard({
   return (
     <article className="card overflow-hidden flex flex-col relative">
       {resolvedPhotoSrc && !imgFailed ? (
-        <img
-          src={resolvedPhotoSrc}
-          alt={`Foto laporan: ${report.title}`}
-          width="640"
-          height="360"
-          onError={() => setImgFailed(true)}
-          className="w-full h-24 sm:h-32 object-cover"
-          loading="lazy"
-          decoding="async"
-        />
+        <button
+          type="button"
+          data-action="open-photo"
+          onClick={() => setLightboxOpen(true)}
+          aria-label={`Lihat foto laporan ${report.title} ukuran besar`}
+          className="group relative z-10 block w-full cursor-pointer overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--brand)]"
+        >
+          <img
+            src={resolvedPhotoSrc}
+            alt=""
+            width="640"
+            height="360"
+            onError={() => setImgFailed(true)}
+            className="w-full h-24 sm:h-32 object-cover transition-transform duration-300 motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.03]"
+            loading="lazy"
+            decoding="async"
+          />
+          <span
+            aria-hidden="true"
+            className="absolute bottom-1.5 right-1.5 flex h-7 w-7 items-center justify-center rounded-lg bg-slate-950/70 text-white"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.75" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
+            </svg>
+          </span>
+        </button>
       ) : (
         <div className="w-full h-24 sm:h-32 flex flex-col items-center justify-center px-3 sm:px-4 text-center bg-ink-100 dark:bg-ink-800/80 text-ink-700 dark:text-ink-300 border-b border-ink-200 dark:border-ink-800">
           <span className="text-xs sm:text-sm font-bold">{catText}</span>
@@ -123,6 +142,14 @@ export function ReportCard({
           )}
         </div>
       </div>
+      {lightboxOpen && resolvedPhotoSrc && (
+        <PhotoLightbox
+          src={resolvedPhotoSrc}
+          alt={`Foto laporan: ${report.title}`}
+          title={report.title}
+          onClose={() => setLightboxOpen(false)}
+        />
+      )}
     </article>
   );
 }

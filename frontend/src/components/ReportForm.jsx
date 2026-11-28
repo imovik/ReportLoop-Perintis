@@ -90,9 +90,16 @@ export function ReportForm({ onSubmitted }) {
     }
 
     const stale = Number.isFinite(file.lastModified) && Date.now() - file.lastModified > MAX_PHOTO_AGE_MS;
+    if (stale) {
+      e.target.value = '';
+      clearPhoto();
+      setShowStaleBanner(true);
+      pushToast('Foto lebih dari 24 jam ditolak. Ambil foto live atau foto terbaru langsung di lokasi.', 'error');
+      return;
+    }
     setPhotoFile(file);
-    setIsStalePhoto(stale);
-    setShowStaleBanner(stale);
+    setIsStalePhoto(false);
+    setShowStaleBanner(false);
 
     const reader = new FileReader();
     reader.onload = (ev) => {
@@ -108,10 +115,6 @@ export function ReportForm({ onSubmitted }) {
       pushToast(msg, 'error');
     };
     reader.readAsDataURL(file);
-
-    if (stale) {
-      pushToast('Foto lama (lebih dari 24 jam) ditolak. Ambil foto terbaru langsung di lokasi.', 'error');
-    }
   };
 
   const handleResetForm = () => {
@@ -143,7 +146,7 @@ export function ReportForm({ onSubmitted }) {
     }
     if (isStalePhoto) {
       setShowStaleBanner(true);
-      setFormError('Foto lama (lebih dari 24 jam) ditolak. Ambil atau pilih foto terbaru (maks. 24 jam).');
+      setFormError('Ambil foto live atau foto terbaru langsung di lokasi (maks. 24 jam).');
       return;
     }
 
