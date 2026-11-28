@@ -409,8 +409,8 @@ export function UserPortalPage() {
                 <div className="absolute bottom-2 left-2 z-20 rounded-md bg-ink-50 dark:bg-ink-900 px-2.5 py-1 border border-ink-200 dark:border-ink-700 text-xs font-mono text-ink-700 dark:text-ink-200">
                   Pin:{' '}
                   <strong>
-                    {Number(selectedCoords?.lat ?? -6.4092).toFixed(5)},{' '}
-                    {Number(selectedCoords?.lng ?? 108.2825).toFixed(5)}
+                    {Number(selectedCoords?.lat ?? -6.40827).toFixed(5)},{' '}
+                    {Number(selectedCoords?.lng ?? 108.28155).toFixed(5)}
                   </strong>
                 </div>
               </div>

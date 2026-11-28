@@ -15,8 +15,8 @@ export function ReportForm({ onSubmitted }) {
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [latInput, setLatInput] = useState(() => String(selectedCoords?.lat ?? -6.4092));
-  const [lngInput, setLngInput] = useState(() => String(selectedCoords?.lng ?? 108.2825));
+  const [latInput, setLatInput] = useState(() => String(selectedCoords?.lat ?? -6.40827));
+  const [lngInput, setLngInput] = useState(() => String(selectedCoords?.lng ?? 108.28155));
   const [photoFile, setPhotoFile] = useState(null);
   const [photoDataUrl, setPhotoDataUrl] = useState('');
   const [photoFilename, setPhotoFilename] = useState('');

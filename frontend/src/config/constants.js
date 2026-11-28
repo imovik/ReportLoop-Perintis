@@ -5,7 +5,7 @@
 // sebagai cadangan debug (tanpa build ulang).
 // ==========================================================================
 
-export const CAMPUS_CENTER = [-6.4085, 108.2815];
+export const CAMPUS_CENTER = [-6.4088, 108.282];
 
 function readOverride(key) {
   try {
@@ -34,11 +34,19 @@ function resolveGoogleClientId() {
 export const GOOGLE_CLIENT_ID = resolveGoogleClientId();
 
 // Batas area geofencing kampus Politeknik Negeri Indramayu
+// Zona tetap: poligon area kampus dari OpenStreetMap (way 577826286), format [lat, lng].
+// Laporan di luar poligon ini ditolak.
 export const CAMPUS_BOUNDARY = [
-  [-6.4071, 108.2801],
-  [-6.4071, 108.2842],
-  [-6.4106, 108.2842],
-  [-6.4106, 108.2801],
+  [-6.4077025, 108.2799465],
+  [-6.4086941, 108.2800055],
+  [-6.4096536, 108.2800753],
+  [-6.409627, 108.2820494],
+  [-6.4087165, 108.2821911],
+  [-6.4086164, 108.2827406],
+  [-6.4072707, 108.2827414],
+  [-6.4073363, 108.2817589],
+  [-6.4076297, 108.2817432],
+  [-6.4076223, 108.2809755],
 ];
 
 // Radius deteksi laporan duplikat (meter)
@@ -48,11 +56,15 @@ export const DUPLICATE_RADIUS_METERS = 15.0;
 export const MAX_AVATAR_BYTES = 200 * 1024;
 
 // Tempat bernama di kampus. Sumber yang sama dengan titik cepat di form laporan.
+// Nama dan titik tengah gedung dari OpenStreetMap.
 export const CAMPUS_PLACES = [
-  { id: 'koridor-lt2', name: 'Koridor Gedung Kuliah Lt. 2', short: 'Koridor Lt. 2', lat: -6.4085, lng: 108.2815 },
-  { id: 'gerbang-utama', name: 'Gerbang Utama dan Parkiran', short: 'Gerbang utama', lat: -6.4091, lng: 108.2822 },
-  { id: 'pagar-depan', name: 'Pagar Depan Kampus', short: 'Pagar depan', lat: -6.4079, lng: 108.2809 },
-  { id: 'lab-baru', name: 'Gedung Bengkel dan Lab Baru', short: 'Gedung lab baru', lat: -6.4098, lng: 108.2834 },
+  { id: 'direktorat', name: 'Direktorat', short: 'Direktorat', lat: -6.40827, lng: 108.28155 },
+  { id: 'informatika', name: 'Gedung Teknik Informatika', short: 'Informatika', lat: -6.40798, lng: 108.28104 },
+  { id: 'mesin', name: 'Gedung Praktik Teknik Mesin dan Manufaktur', short: 'Teknik Mesin', lat: -6.40886, lng: 108.28071 },
+  { id: 'pendingin', name: 'Gedung Praktik Teknik Pendingin dan Tata Udara', short: 'Pendingin', lat: -6.40887, lng: 108.28102 },
+  { id: 'ruang-kelas', name: 'Ruang Kelas', short: 'Ruang kelas', lat: -6.40826, lng: 108.28064 },
+  { id: 'student-center', name: 'Student Center Tower', short: 'Student Center', lat: -6.40914, lng: 108.28164 },
+  { id: 'kantin', name: 'Kantin', short: 'Kantin', lat: -6.40779, lng: 108.28055 },
 ];
 
 // Titik laporan dianggap berada di sebuah tempat bila jaraknya tidak lebih dari ini (meter)

@@ -74,8 +74,8 @@ export function CampusMap({
     });
 
     if (interactiveTarget) {
-      const initialLat = Number.isFinite(Number(selectedCoords?.lat)) ? Number(selectedCoords.lat) : -6.4092;
-      const initialLng = Number.isFinite(Number(selectedCoords?.lng)) ? Number(selectedCoords.lng) : 108.2825;
+      const initialLat = Number.isFinite(Number(selectedCoords?.lat)) ? Number(selectedCoords.lat) : -6.40827;
+      const initialLng = Number.isFinite(Number(selectedCoords?.lng)) ? Number(selectedCoords.lng) : 108.28155;
 
       const targetIcon = L.divIcon({
         className: 'custom-target-pin',

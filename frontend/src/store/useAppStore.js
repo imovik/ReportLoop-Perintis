@@ -24,9 +24,16 @@ function readStoredDemoReports() {
     const raw = localStorage.getItem(DEMO_REPORTS_KEY);
     if (!raw) return cloneSeedReports().map(normalizeReport);
     const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0) return parsed.map(normalizeReport);
+    if (Array.isArray(parsed) && parsed.length > 0) return parsed.map(moveSeedIntoCampus).map(normalizeReport);
   } catch (_) {}
   return cloneSeedReports().map(normalizeReport);
+}
+
+// Salinan demo tersimpan bisa masih membawa koordinat data contoh dari zona lama.
+function moveSeedIntoCampus(report) {
+  const seed = cloneSeedReports().find((item) => item.id === String(report.id));
+  if (!seed || isPointInPolygon(Number(report.latitude), Number(report.longitude), CAMPUS_BOUNDARY)) return report;
+  return { ...report, latitude: seed.latitude, longitude: seed.longitude };
 }
 
 function saveDemoReports(reports) {
@@ -77,7 +84,7 @@ export const useAppStore = create((set, get) => ({
   reportsLoading: false,
   upvotedIds: readUpvotedIds(initialSession),
   toasts: [],
-  selectedCoords: { lat: -6.4092, lng: 108.2825 },
+  selectedCoords: { lat: -6.40827, lng: 108.28155 },
   mapFocusTarget: null,
   detailReportId: null,
   duplicatePrompt: null,
