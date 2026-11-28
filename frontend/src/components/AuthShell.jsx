@@ -34,15 +34,16 @@ export function AuthShell({
   subtitle,
   children,
   footerNote = null,
+  allowSignedIn = false,
 }) {
   const navigate = useNavigate();
 
   useEffect(() => {
     const existing = getSession();
-    if (existing?.role && ROLE_HOME[existing.role]) {
+    if (!allowSignedIn && existing?.role && ROLE_HOME[existing.role]) {
       navigate(ROLE_HOME[existing.role], { replace: true });
     }
-  }, [navigate]);
+  }, [navigate, allowSignedIn]);
 
   const isAdmin = role === 'admin';
   const roleCopy = PANEL_COPY[isAdmin ? 'admin' : 'user'];

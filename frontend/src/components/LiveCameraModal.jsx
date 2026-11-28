@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from 'react';
 
 /**
  * Menyisipkan header JPEG EXIF DateTimeOriginal (waktu saat ini)
@@ -8,7 +8,7 @@ function injectCurrentExifTimestamp(jpegBytes) {
   if (jpegBytes[0] !== 0xff || jpegBytes[1] !== 0xd8) return jpegBytes;
 
   const now = new Date();
-  const pad = (n) => String(n).padStart(2, "0");
+  const pad = (n) => String(n).padStart(2, '0');
   const dtStr = `${now.getFullYear()}:${pad(now.getMonth() + 1)}:${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}\0`;
 
   // APP1 segment: FF E1 + length(72 = 0x0048) + "Exif\0\0" + TIFF header + IFD0 + ExifSubIFD + 20-byte ASCII
@@ -40,260 +40,219 @@ function injectCurrentExifTimestamp(jpegBytes) {
 }
 
 export default function LiveCameraModal({ isOpen, onClose, onCapture }) {
+  const dialogRef = useRef(null);
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const streamRef = useRef(null);
+  // Nomor permintaan: stream yang datang setelah dialog ditutup harus langsung dimatikan.
+  const requestRef = useRef(0);
 
-  const [facingMode, setFacingMode] = useState("environment");
-  const [isMirrored, setIsMirrored] = useState(true);
-  const [previewUrl, setPreviewUrl] = useState(null);
+  const [deviceId, setDeviceId] = useState('');
+  const [cameraIds, setCameraIds] = useState([]);
+  const [previewUrl, setPreviewUrl] = useState('');
   const [capturedFile, setCapturedFile] = useState(null);
-  const [cameraError, setCameraError] = useState("");
+  const [cameraError, setCameraError] = useState('');
   const [isStarting, setIsStarting] = useState(false);
 
-  useEffect(() => {
-    if (!isOpen) {
-      stopStream();
-      setPreviewUrl(null);
-      setCapturedFile(null);
-      setCameraError("");
-      return;
-    }
-    startCamera(facingMode);
-    return () => stopStream();
-  }, [isOpen, facingMode]);
-
   const stopStream = () => {
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
-    }
+    requestRef.current += 1;
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
   };
 
-  const startCamera = async (mode) => {
-    setIsStarting(true);
-    setCameraError("");
+  const startCamera = async (wantedId) => {
     stopStream();
+    const request = requestRef.current;
+    setIsStarting(true);
+    setCameraError('');
     try {
+      const size = { width: { ideal: 1280 }, height: { ideal: 720 } };
+      const video = wantedId
+        ? { ...size, deviceId: { exact: wantedId } }
+        : { ...size, facingMode: { ideal: 'environment' } };
       let stream;
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: mode }, width: { ideal: 1280 }, height: { ideal: 720 } },
-          audio: false,
-        });
+        stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
       } catch {
         stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
       }
+      if (request !== requestRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       streamRef.current = stream;
-      const track = stream.getVideoTracks()[0];
-      const settings = track?.getSettings?.() || {};
-      const label = (track?.label || "").toLowerCase();
-      const isBackCam = settings.facingMode === "environment" || /back|rear|belakang/.test(label);
-      setIsMirrored(!isBackCam);
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
       }
-    } catch (err) {
-      setCameraError(
-        "Kamera tidak dapat diakses. Pastikan izin kamera pada browser diizinkan dan tidak dipakai aplikasi lain."
-      );
+      const devices = (await navigator.mediaDevices.enumerateDevices?.()) || [];
+      setCameraIds(devices.filter((d) => d.kind === 'videoinput' && d.deviceId).map((d) => d.deviceId));
+    } catch {
+      if (request === requestRef.current) {
+        setCameraError('Kamera tidak dapat diakses. Izinkan kamera di browser dan tutup aplikasi lain yang memakainya.');
+      }
     } finally {
-      setIsStarting(false);
+      if (request === requestRef.current) setIsStarting(false);
     }
+  };
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) dialog.showModal();
+    return () => {
+      stopStream();
+      setPreviewUrl('');
+      setCapturedFile(null);
+      setCameraError('');
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (isOpen) startCamera(deviceId);
+  }, [isOpen, deviceId]);
+
+  useEffect(() => {
+    if (!previewUrl) return undefined;
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [previewUrl]);
+
+  const handleSwitchCamera = () => {
+    const activeId = streamRef.current?.getVideoTracks()[0]?.getSettings?.().deviceId;
+    const next = cameraIds[(cameraIds.indexOf(activeId) + 1) % cameraIds.length];
+    setDeviceId(next);
   };
 
   const handleSnap = () => {
     const video = videoRef.current;
     const canvas = canvasRef.current;
-    if (!video || !canvas) return;
+    if (!video?.videoWidth || !canvas) return;
 
-    const vw = video.videoWidth || 1280;
-    const vh = video.videoHeight || 720;
-    canvas.width = vw;
-    canvas.height = vh;
-
-    const ctx = canvas.getContext("2d");
-    ctx.save();
-    if (isMirrored) {
-      ctx.translate(vw, 0);
-      ctx.scale(-1, 1);
-    }
-    ctx.drawImage(video, 0, 0, vw, vh);
-    ctx.restore();
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0);
 
     canvas.toBlob(
       async (blob) => {
         if (!blob) return;
         const rawBytes = new Uint8Array(await blob.arrayBuffer());
-        const exifBytes = injectCurrentExifTimestamp(rawBytes);
-        const finalBlob = new Blob([exifBytes], { type: "image/jpeg" });
-        const file = new File([finalBlob], `reportloop_live_${Date.now()}.jpg`, {
-          type: "image/jpeg",
-          lastModified: Date.now(),
-        });
-        setCapturedFile(file);
+        const finalBlob = new Blob([injectCurrentExifTimestamp(rawBytes)], { type: 'image/jpeg' });
+        setCapturedFile(
+          new File([finalBlob], `reportloop_live_${Date.now()}.jpg`, {
+            type: 'image/jpeg',
+            lastModified: Date.now(),
+          })
+        );
         setPreviewUrl(URL.createObjectURL(finalBlob));
         stopStream();
+        setIsStarting(false);
       },
-      "image/jpeg",
+      'image/jpeg',
       0.92
     );
   };
 
   const handleRetake = () => {
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-    setPreviewUrl(null);
+    setPreviewUrl('');
     setCapturedFile(null);
-    startCamera(facingMode);
+    startCamera(deviceId);
   };
 
   const handleConfirm = () => {
-    if (capturedFile) {
-      onCapture(capturedFile);
-    }
+    if (capturedFile) onCapture(capturedFile);
     onClose();
   };
 
   if (!isOpen) return null;
 
+  const statusText = previewUrl
+    ? 'Pastikan kerusakan terlihat jelas sebelum foto dipakai.'
+    : isStarting
+      ? 'Menyiapkan kamera...'
+      : 'Arahkan kamera ke fasilitas yang rusak.';
+
   return (
-    <div style={{ zIndex: 9999 }} className="fixed inset-0 flex items-center justify-center bg-slate-950/90 backdrop-blur-md p-4">
-      <div className="relative w-full max-w-xl overflow-hidden rounded-3xl border border-indigo-400/30 bg-slate-900 shadow-2xl">
-        {/* Header ala Gemini */}
-        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-gradient-to-r from-sky-400 via-blue-500 to-purple-500" />
-            <h3 className="text-sm font-semibold text-white">
-              Kamera Live ReportLoop
-            </h3>
-            <span className="rounded-full bg-blue-500/15 px-2.5 py-0.5 text-[11px] font-medium text-sky-300 border border-sky-400/30">
-              EXIF Real-Time
-            </span>
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="live-camera-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      className="card m-auto w-[calc(100%-1.5rem)] max-w-2xl lg:max-w-4xl max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-[14px] p-0 text-[var(--ink)] shadow-xl backdrop:bg-slate-950/70"
+    >
+      <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
+        <h2 id="live-camera-title" className="text-base font-bold">
+          Foto langsung dari kamera
+        </h2>
+        <button type="button" onClick={onClose} aria-label="Tutup kamera" className="btn btn-ghost w-11 px-0">
+          <svg className="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.75" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_16rem] lg:border-t lg:border-[var(--line)]">
+      <div className="relative aspect-video w-full bg-slate-950">
+        <video ref={videoRef} autoPlay playsInline muted className="h-full w-full object-contain" />
+        {previewUrl && (
+          <img
+            src={previewUrl}
+            alt="Hasil foto dari kamera"
+            width="1280"
+            height="720"
+            className="absolute inset-0 h-full w-full object-contain bg-slate-950"
+          />
+        )}
+        {cameraError && (
+          <div role="alert" className="absolute inset-0 overflow-y-auto flex flex-col items-center justify-center gap-3 bg-[var(--surface)] p-4 text-center">
+            <p className="text-sm font-semibold">{cameraError}</p>
+            <button type="button" onClick={() => startCamera(deviceId)} className="btn btn-primary">
+              Nyalakan kamera lagi
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg px-2.5 py-1 text-xs font-medium text-slate-400 hover:bg-slate-800 hover:text-white"
-          >
-            Tutup
-          </button>
-        </div>
+        )}
+        <canvas ref={canvasRef} className="hidden" />
+      </div>
 
-        {/* Viewport Kamera dengan Bingkai Sudut Bercahaya Ala Gemini */}
-        <div className="relative aspect-[4/3] w-full bg-black overflow-hidden">
-          {cameraError ? (
-            <div className="flex h-full flex-col items-center justify-center p-6 text-center">
-              <p className="text-sm text-rose-300 mb-3">{cameraError}</p>
-              <button
-                type="button"
-                onClick={() => startCamera(facingMode)}
-                className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-500"
-              >
-                Coba Nyalakan Kamera Lagi
-              </button>
-            </div>
-          ) : previewUrl ? (
-            <img
-              src={previewUrl}
-              alt="Hasil foto live"
-              className={`h-full w-full object-cover ${isMirrored ? "-scale-x-100" : ""}`}
-            />
-          ) : (
-            <video
-              ref={videoRef}
-              autoPlay
-              playsInline
-              muted
-              className="h-full w-full object-cover"
-            />
-          )}
-
-          {/* Overlay Bingkai Gemini (4 Sudut Rounded + Glow + Reticle Tengah) */}
-          {!cameraError && (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-7 sm:p-10">
-              <div className="relative h-full w-full rounded-2xl shadow-[0_0_0_9999px_rgba(2,6,23,0.42)]">
-                {/* Sudut Kiri Atas */}
-                <div className="absolute -left-1 -top-1 h-11 w-11 rounded-tl-3xl border-l-[4px] border-t-[4px] border-sky-400 drop-shadow-[0_0_10px_rgba(56,189,248,0.85)]" />
-                {/* Sudut Kanan Atas */}
-                <div className="absolute -right-1 -top-1 h-11 w-11 rounded-tr-3xl border-r-[4px] border-t-[4px] border-blue-400 drop-shadow-[0_0_10px_rgba(96,165,250,0.85)]" />
-                {/* Sudut Kiri Bawah */}
-                <div className="absolute -bottom-1 -left-1 h-11 w-11 rounded-bl-3xl border-b-[4px] border-l-[4px] border-indigo-400 drop-shadow-[0_0_10px_rgba(129,140,248,0.85)]" />
-                {/* Sudut Kanan Bawah */}
-                <div className="absolute -bottom-1 -right-1 h-11 w-11 rounded-br-3xl border-b-[4px] border-r-[4px] border-purple-400 drop-shadow-[0_0_10px_rgba(192,132,252,0.85)]" />
-
-                {/* Garis bantu tipis & titik fokus tengah */}
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="h-6 w-6 rounded-full border border-sky-300/50 bg-sky-400/10" />
-                </div>
-
-                {/* Label panduan di bagian bawah bingkai */}
-                <div className="absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-white/15 bg-slate-950/75 px-3.5 py-1 text-[11px] font-medium text-slate-200 backdrop-blur-md">
-                  {previewUrl
-                    ? "Periksa kejelasan objek kerusakan sebelum dikirim"
-                    : isStarting
-                    ? "Menyiapkan kamera..."
-                    : "Posisikan fasilitas kampus yang rusak di dalam bingkai"}
-                </div>
-              </div>
-            </div>
-          )}
-
-          <canvas ref={canvasRef} className="hidden" />
-        </div>
-
-        {/* Tombol Kontrol Kamera */}
-        <div className="flex items-center justify-between gap-3 bg-slate-900 px-5 py-4">
-          {!previewUrl ? (
+      <div className="space-y-3 px-4 py-4 sm:px-5 lg:flex lg:flex-col lg:justify-between lg:space-y-0 lg:gap-4 lg:border-l lg:border-[var(--line)] lg:p-5">
+        <p className="text-sm text-[var(--ink-soft)]" aria-live="polite">
+          {cameraError ? 'Kamera belum aktif.' : statusText}
+        </p>
+        <div className="flex flex-col-reverse sm:flex-row sm:justify-end lg:flex-col lg:justify-start gap-2 [&>button]:min-h-[44px] lg:[&>button]:w-full">
+          {previewUrl ? (
             <>
-              <button
-                type="button"
-                onClick={() =>
-                  setFacingMode((prev) => (prev === "environment" ? "user" : "environment"))
-                }
-                className="rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
-              >
-                Ganti Kamera
+              <button type="button" onClick={handleRetake} className="btn btn-ghost">
+                Foto ulang
               </button>
-
-              <button
-                type="button"
-                disabled={Boolean(cameraError) || isStarting}
-                onClick={handleSnap}
-                className="flex items-center gap-2 rounded-full bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 px-6 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-500/30 hover:brightness-110 disabled:opacity-40"
-              >
-                <span className="h-3 w-3 rounded-full bg-white" />
-                Jepret Foto
-              </button>
-
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded-xl border border-slate-700 px-3.5 py-2.5 text-xs font-medium text-slate-400 hover:text-white"
-              >
-                Batal
+              <button type="button" onClick={handleConfirm} className="btn btn-primary">
+                Gunakan foto ini
               </button>
             </>
           ) : (
             <>
+              {cameraIds.length > 1 && (
+                <button type="button" onClick={handleSwitchCamera} disabled={isStarting} className="btn btn-ghost">
+                  Ganti kamera
+                </button>
+              )}
               <button
                 type="button"
-                onClick={handleRetake}
-                className="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2.5 text-xs font-semibold text-slate-200 hover:bg-slate-700"
+                onClick={handleSnap}
+                disabled={Boolean(cameraError) || isStarting}
+                className="btn btn-primary"
               >
-                Foto Ulang
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirm}
-                className="rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 px-6 py-2.5 text-xs font-semibold text-white shadow-lg shadow-emerald-500/25 hover:brightness-110"
-              >
-                Gunakan Foto Ini
+                <svg className="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.75" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6.827 6.175A2.31 2.31 0 0 1 5.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 0 0-1.134-.175 2.31 2.31 0 0 1-1.64-1.055l-.822-1.316a2.192 2.192 0 0 0-1.736-1.039 48.774 48.774 0 0 0-5.232 0 2.192 2.192 0 0 0-1.736 1.039l-.821 1.316Z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 12.75a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0Z" />
+                </svg>
+                Ambil foto
               </button>
             </>
           )}
         </div>
       </div>
-    </div>
+      </div>
+    </dialog>
   );
 }

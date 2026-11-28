@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AuthShell } from '../../components/AuthShell.jsx';
-import { resetAccountPassword, ROLE_LOGIN } from '../../services/auth.js';
+import { PasswordField } from '../../components/PasswordField.jsx';
+import { getSession, resetAccountPassword, ROLE_HOME, ROLE_LOGIN } from '../../services/auth.js';
 import { useAppStore } from '../../store/useAppStore.js';
 
 export function ResetPasswordPage() {
@@ -9,8 +10,11 @@ export function ResetPasswordPage() {
   const pushToast = useAppStore((s) => s.pushToast);
 
   const role = searchParams.get('role') === 'admin' ? 'admin' : 'user';
-  const [identifier, setIdentifier] = useState('');
-  const [email, setEmail] = useState('');
+  const [session] = useState(() => getSession());
+  const ownSession = session?.role === role ? session : null;
+  const fromProfile = searchParams.get('from') === 'profil' && Boolean(ownSession);
+  const [identifier, setIdentifier] = useState(() => (fromProfile ? ownSession.id : ''));
+  const [email, setEmail] = useState(() => (fromProfile && role === 'user' ? ownSession.email || '' : ''));
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -18,7 +22,8 @@ export function ResetPasswordPage() {
   const [successInfo, setSuccessInfo] = useState(null);
 
   const isAdmin = role === 'admin';
-  const loginHref = ROLE_LOGIN[role] || '/masuk';
+  const backHref = fromProfile ? `${ROLE_HOME[role]}#profil` : ROLE_LOGIN[role] || '/masuk';
+  const backText = fromProfile ? 'Kembali ke Profil' : 'Kembali ke halaman masuk';
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -47,13 +52,25 @@ export function ResetPasswordPage() {
   return (
     <AuthShell
       role={role}
+      allowSignedIn={fromProfile}
       title="Pulihkan Kata Sandi"
       subtitle={
         isAdmin
-          ? 'Verifikasi email petugas Sarpras yang terdaftar untuk menetapkan kata sandi baru.'
-          : 'Verifikasi kombinasi NIM dan email mahasiswa yang terdaftar untuk menetapkan kata sandi baru.'
+          ? 'Isi email petugas yang terdaftar, lalu buat kata sandi baru.'
+          : 'Isi NIM dan email yang terdaftar, lalu buat kata sandi baru.'
       }
     >
+      {successInfo ? (
+        <div role="status" className="card p-4 space-y-3">
+          <p className="font-bold">Kata sandi berhasil diperbarui.</p>
+          <p className="text-sm text-[var(--ink-soft)]">
+            Akun <span className="font-mono font-semibold">{successInfo.id}</span> memakai kata sandi baru mulai sekarang.
+          </p>
+          <Link to={backHref} className="btn btn-primary w-full">
+            {backText}
+          </Link>
+        </div>
+      ) : (
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         {errorMsg && (
           <div
@@ -61,23 +78,6 @@ export function ResetPasswordPage() {
             className="rounded-lg border border-[var(--danger-line)] bg-[var(--danger-soft)] px-4 py-3 text-sm font-semibold text-[var(--danger-ink)]"
           >
             {errorMsg}
-          </div>
-        )}
-
-        {successInfo && (
-          <div
-            role="status"
-            className="rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 px-4 py-3 text-sm text-emerald-900 dark:text-emerald-200 space-y-2"
-          >
-            <p className="font-bold">Kata sandi berhasil diperbarui.</p>
-            <p className="text-xs">
-              Akun <span className="font-mono font-semibold">{successInfo.id}</span> siap digunakan untuk masuk kembali.
-            </p>
-            <div>
-              <Link to={loginHref} className="btn btn-primary btn-sm">
-                Lanjut ke halaman masuk
-              </Link>
-            </div>
           </div>
         )}
 
@@ -99,7 +99,7 @@ export function ResetPasswordPage() {
             />
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="space-y-4">
             <div>
               <label htmlFor="reset-nim" className="label">
                 NIM Mahasiswa
@@ -138,20 +138,17 @@ export function ResetPasswordPage() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="space-y-4">
           <div>
             <label htmlFor="reset-new-password" className="label">
               Kata Sandi Baru
             </label>
-            <input
+            <PasswordField
               id="reset-new-password"
               name="newPassword"
-              type="password"
-              autoComplete="new-password"
               placeholder="Minimal 8 karakter"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              className="field"
               disabled={submitting}
             />
           </div>
@@ -160,15 +157,12 @@ export function ResetPasswordPage() {
             <label htmlFor="reset-confirm-password" className="label">
               Konfirmasi Kata Sandi Baru
             </label>
-            <input
+            <PasswordField
               id="reset-confirm-password"
               name="confirmPassword"
-              type="password"
-              autoComplete="new-password"
               placeholder="Ulangi kata sandi baru"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              className="field"
               disabled={submitting}
             />
           </div>
@@ -182,13 +176,15 @@ export function ResetPasswordPage() {
           {submitting ? 'Memperbarui kata sandi...' : 'Simpan Kata Sandi Baru'}
         </button>
       </form>
+      )}
 
-      <div className="mt-6 pt-5 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-2 text-sm text-[var(--ink-soft)]">
-        <span>Sudah ingat kata sandi?</span>
-        <Link to={loginHref} className="font-bold text-[var(--brand)] hover:underline">
-          Kembali ke halaman masuk
-        </Link>
-      </div>
+      {!successInfo && (
+        <div className="mt-6 pt-5 border-t border-[var(--line)] flex justify-center">
+          <Link to={backHref} className="btn btn-ghost w-full">
+            {backText}
+          </Link>
+        </div>
+      )}
     </AuthShell>
   );
 }

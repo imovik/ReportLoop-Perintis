@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { AvatarCropperDialog, validateAvatarFile } from './AvatarCropperDialog.jsx';
 import { useAppStore } from '../store/useAppStore.js';
 import {
@@ -323,6 +323,23 @@ export function ProfilePanel({ session, onSessionChange, onBack, onNavigateSecti
 
         {/* Kolom Kanan: Pintasan Menu */}
         <div className="lg:col-span-7 space-y-6">
+          <div className="card p-5 sm:p-6">
+            <h2 className="text-lg font-extrabold text-ink-900 dark:text-white">Keamanan Akun</h2>
+            <p className="hint">
+              {isAdmin
+                ? 'Lupa kata sandi? Buat yang baru dengan email petugas terdaftar.'
+                : 'Lupa kata sandi? Buat yang baru dengan NIM dan email terdaftar.'}
+            </p>
+            <div className="mt-4">
+              <Link
+                to={`/lupa-password?role=${isAdmin ? 'admin' : 'user'}&from=profil`}
+                className="btn btn-sm btn-ghost w-full sm:w-auto min-h-[44px] cursor-pointer"
+              >
+                Lupa / Ubah Kata Sandi
+              </Link>
+            </div>
+          </div>
+
           <div className="card p-5 sm:p-6">
             <h2 className="text-lg font-extrabold text-ink-900 dark:text-white">Pintasan</h2>
             <p className="hint">
