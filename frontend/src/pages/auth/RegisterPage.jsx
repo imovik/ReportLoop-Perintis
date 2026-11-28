@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AuthShell } from '../../components/AuthShell.jsx';
+import { PasswordField } from '../../components/PasswordField.jsx';
 import { GOOGLE_CLIENT_ID } from '../../config/constants.js';
 import { loginWithGoogleOAuth, registerAccount, validateRegistration } from '../../services/auth.js';
 import { useAppStore } from '../../store/useAppStore.js';
@@ -17,7 +18,6 @@ export function RegisterPage() {
     password: '',
     confirm: '',
   });
-  const [showPassword, setShowPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -390,29 +390,16 @@ export function RegisterPage() {
           <label htmlFor="f-password" className="label">
             Kata sandi
           </label>
-          <div className="relative">
-            <input
-              ref={passwordRef}
-              id="f-password"
-              name="password"
-              type={showPassword ? 'text' : 'password'}
-              autoComplete="new-password"
-              value={form.password}
-              onChange={updateField('password')}
-              aria-invalid={Boolean(fieldErrors.password)}
-              aria-describedby={fieldErrors.password ? 'hint-password err-password' : 'hint-password'}
-              className="field pr-28"
-              disabled={submitting}
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((prev) => !prev)}
-              aria-pressed={showPassword}
-              className="absolute right-1 top-1 bottom-1 px-3 rounded-md text-sm font-semibold text-[var(--brand)] hover:bg-[var(--brand-soft)]"
-            >
-              {showPassword ? 'Sembunyikan' : 'Tampilkan'}
-            </button>
-          </div>
+          <PasswordField
+            inputRef={passwordRef}
+            id="f-password"
+            name="password"
+            value={form.password}
+            onChange={updateField('password')}
+            invalid={Boolean(fieldErrors.password)}
+            describedBy={fieldErrors.password ? 'hint-password err-password' : 'hint-password'}
+            disabled={submitting}
+          />
           <p id="hint-password" className="hint">
             Minimal 8 karakter.
           </p>
@@ -427,17 +414,14 @@ export function RegisterPage() {
           <label htmlFor="f-confirm" className="label">
             Ulangi kata sandi
           </label>
-          <input
-            ref={confirmRef}
+          <PasswordField
+            inputRef={confirmRef}
             id="f-confirm"
             name="confirm"
-            type="password"
-            autoComplete="new-password"
             value={form.confirm}
             onChange={updateField('confirm')}
-            aria-invalid={Boolean(fieldErrors.confirm)}
-            aria-describedby={fieldErrors.confirm ? 'err-confirm' : undefined}
-            className="field"
+            invalid={Boolean(fieldErrors.confirm)}
+            describedBy={fieldErrors.confirm ? 'err-confirm' : undefined}
             disabled={submitting}
           />
           {fieldErrors.confirm && (

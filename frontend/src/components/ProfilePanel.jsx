@@ -25,7 +25,6 @@ function getInitials(name) {
 
 export function ProfilePanel({ session, onSessionChange, onBack, onNavigateSection }) {
   const navigate = useNavigate();
-  const isLiveApi = useAppStore((s) => s.isLiveApi);
   const logoutSession = useAppStore((s) => s.logoutSession);
   const pushToast = useAppStore((s) => s.pushToast);
 
@@ -247,12 +246,6 @@ export function ProfilePanel({ session, onSessionChange, onBack, onNavigateSecti
               <dt className="text-ink-600 dark:text-ink-300">Institusi</dt>
               <dd className="font-semibold text-ink-900 dark:text-white text-right">
                 Politeknik Negeri Indramayu
-              </dd>
-            </div>
-            <div className="py-3 flex items-center justify-between gap-3">
-              <dt className="text-ink-600 dark:text-ink-300">Sumber Data</dt>
-              <dd className="font-semibold text-ink-900 dark:text-white">
-                {isLiveApi ? 'Server FastAPI Lokal' : 'Mode Demo Lokal'}
               </dd>
             </div>
           </dl>

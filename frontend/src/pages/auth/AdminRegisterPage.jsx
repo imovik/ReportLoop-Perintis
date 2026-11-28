@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AuthShell } from '../../components/AuthShell.jsx';
+import { PasswordField } from '../../components/PasswordField.jsx';
 import { registerAccount, validateRegistration } from '../../services/auth.js';
 import { useAppStore } from '../../store/useAppStore.js';
 
@@ -145,17 +146,14 @@ export function AdminRegisterPage() {
             <label htmlFor="admin-reg-password" className="label">
               Kata Sandi
             </label>
-            <input
+            <PasswordField
               id="admin-reg-password"
               name="password"
-              type="password"
-              autoComplete="new-password"
               placeholder="Minimal 8 karakter"
               value={form.password}
               onChange={updateField('password')}
-              aria-invalid={Boolean(fieldErrors.password)}
-              aria-describedby={fieldErrors.password ? 'admin-reg-password-error' : undefined}
-              className="field"
+              invalid={Boolean(fieldErrors.password)}
+              describedBy={fieldErrors.password ? 'admin-reg-password-error' : undefined}
               disabled={submitting}
             />
             {fieldErrors.password && (
@@ -169,17 +167,14 @@ export function AdminRegisterPage() {
             <label htmlFor="admin-reg-confirm" className="label">
               Konfirmasi Kata Sandi
             </label>
-            <input
+            <PasswordField
               id="admin-reg-confirm"
               name="confirm"
-              type="password"
-              autoComplete="new-password"
               placeholder="Ulangi kata sandi"
               value={form.confirm}
               onChange={updateField('confirm')}
-              aria-invalid={Boolean(fieldErrors.confirm)}
-              aria-describedby={fieldErrors.confirm ? 'admin-reg-confirm-error' : undefined}
-              className="field"
+              invalid={Boolean(fieldErrors.confirm)}
+              describedBy={fieldErrors.confirm ? 'admin-reg-confirm-error' : undefined}
               disabled={submitting}
             />
             {fieldErrors.confirm && (

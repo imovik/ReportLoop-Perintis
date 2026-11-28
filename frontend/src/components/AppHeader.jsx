@@ -29,7 +29,7 @@ function getGreeting(date = new Date()) {
   return 'Selamat malam';
 }
 
-export function AppHeader({ session, onNavigateSection, isLiveApi = false, onToggleApiMode }) {
+export function AppHeader({ session, onNavigateSection }) {
   const [panelOpen, setPanelOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
@@ -295,30 +295,6 @@ export function AppHeader({ session, onNavigateSection, isLiveApi = false, onTog
                   </svg>
                   <span>Profil &amp; Pengaturan Akun</span>
                 </button>
-
-                <button
-                  id="btn-api-mode"
-                  type="button"
-                  role="menuitem"
-                  aria-describedby="api-mode-hint"
-                  onClick={() => {
-                    if (typeof onToggleApiMode === 'function') onToggleApiMode();
-                    closeAndReturnFocus();
-                  }}
-                  className="menu-item min-h-[44px] cursor-pointer"
-                >
-                  <span
-                    id="api-dot"
-                    aria-hidden="true"
-                    className={`w-2.5 h-2.5 rounded-full shrink-0 ${isLiveApi ? 'bg-emerald-400' : 'bg-amber-400'}`}
-                  />
-                  <span className="flex-1 text-left">
-                    Mode data: <span id="api-mode-label">{isLiveApi ? 'API FastAPI' : 'Mode demo'}</span>
-                  </span>
-                </button>
-                <span id="api-mode-hint" className="sr-only">
-                  Tekan untuk beralih antara data demo di browser dan server FastAPI lokal.
-                </span>
               </div>
 
               <div className="p-2 border-t border-ink-200 dark:border-ink-800">

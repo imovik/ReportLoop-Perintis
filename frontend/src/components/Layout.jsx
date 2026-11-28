@@ -11,8 +11,6 @@ export function Layout({ requiredRole = null, showChrome = true, onNavigateSecti
   const session = useAppStore((s) => s.session);
   const refreshSession = useAppStore((s) => s.refreshSession);
   const setSession = useAppStore((s) => s.setSession);
-  const isLiveApi = useAppStore((s) => s.isLiveApi);
-  const setIsLiveApi = useAppStore((s) => s.setIsLiveApi);
   const loadReports = useAppStore((s) => s.loadReports);
 
   useEffect(() => {
@@ -30,21 +28,10 @@ export function Layout({ requiredRole = null, showChrome = true, onNavigateSecti
     }
   }
 
-  const handleToggleApiMode = () => {
-    if (typeof setIsLiveApi === 'function') {
-      setIsLiveApi(!isLiveApi);
-    }
-  };
-
   return (
     <div className="min-h-screen flex flex-col bg-[var(--page)] text-[var(--ink)]">
       {showChrome && (
-        <AppHeader
-          session={session}
-          onNavigateSection={onNavigateSection}
-          isLiveApi={isLiveApi}
-          onToggleApiMode={handleToggleApiMode}
-        />
+        <AppHeader session={session} onNavigateSection={onNavigateSection} />
       )}
       <div className="flex-1">
         <Outlet context={{ session, setSession }} />
