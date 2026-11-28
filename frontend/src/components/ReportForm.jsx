@@ -1,3 +1,4 @@
+import LiveCameraModal from './LiveCameraModal.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CATEGORY_LABEL, getCategoryBadgeClass } from '../lib/badges.js';
 import { predictNlpCategory } from '../lib/nlp.js';
@@ -21,6 +22,7 @@ export function ReportForm({ onSubmitted }) {
   const [photoDataUrl, setPhotoDataUrl] = useState('');
   const [photoFilename, setPhotoFilename] = useState('');
   const [isStalePhoto, setIsStalePhoto] = useState(false);
+  const [isCameraOpen, setIsCameraOpen] = useState(false);
   const [showStaleBanner, setShowStaleBanner] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
@@ -275,7 +277,7 @@ export function ReportForm({ onSubmitted }) {
           <div role="group" aria-labelledby="photo-group-label" className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              onClick={() => cameraInputRef.current?.click()}
+              onClick={() => setIsCameraOpen(true)}
               className="btn btn-sm btn-ghost w-full justify-center min-h-[44px]"
             >
               <svg className="w-4 h-4 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.75" viewBox="0 0 24 24">
@@ -347,7 +349,15 @@ export function ReportForm({ onSubmitted }) {
         >
           {submitting ? 'Mengirim laporan...' : 'Kirim laporan ke Sarpras'}
         </button>
-      </form>
+            <LiveCameraModal
+        isOpen={isCameraOpen}
+        onClose={() => setIsCameraOpen(false)}
+        onCapture={(file) => {
+          handlePhotoChange({ target: { files: [file] } }, null);
+          pushToast('Foto live berhasil diambil dengan timestamp EXIF terkini.', 'success');
+        }}
+      />
+    </form>
     </div>
   );
 }
