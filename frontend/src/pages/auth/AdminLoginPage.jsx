@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AuthShell } from '../../components/AuthShell.jsx';
+import { PasswordField } from '../../components/PasswordField.jsx';
 import { GOOGLE_CLIENT_ID } from '../../config/constants.js';
 import { loginAccount, loginWithGoogleOAuth } from '../../services/auth.js';
 import { useAppStore } from '../../store/useAppStore.js';
@@ -203,16 +204,14 @@ export function AdminLoginPage() {
               Lupa kata sandi?
             </Link>
           </div>
-          <input
+          <PasswordField
             id="admin-login-password"
             name="password"
-            type="password"
             autoComplete="current-password"
             placeholder="Masukkan kata sandi"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            aria-invalid={Boolean(errorMsg && !password)}
-            className="field"
+            invalid={Boolean(errorMsg && !password)}
             disabled={submitting}
           />
         </div>

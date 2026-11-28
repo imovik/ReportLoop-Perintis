@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AuthShell } from '../../components/AuthShell.jsx';
+import { PasswordField } from '../../components/PasswordField.jsx';
 import { GOOGLE_CLIENT_ID } from '../../config/constants.js';
 import { loginAccount, loginWithGoogleOAuth } from '../../services/auth.js';
 import { useAppStore } from '../../store/useAppStore.js';
@@ -13,7 +14,6 @@ export function LoginPage() {
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
@@ -251,32 +251,20 @@ export function LoginPage() {
           <label htmlFor="f-password" className="label">
             Kata sandi
           </label>
-          <div className="relative">
-            <input
-              ref={passwordInputRef}
-              id="f-password"
-              name="password"
-              type={showPassword ? 'text' : 'password'}
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => {
-                setPassword(e.target.value);
-                if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: '' }));
-              }}
-              aria-invalid={Boolean(fieldErrors.password)}
-              aria-describedby={fieldErrors.password ? 'err-password' : undefined}
-              className="field pr-28"
-              disabled={submitting}
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((prev) => !prev)}
-              aria-pressed={showPassword}
-              className="absolute right-1 top-1 bottom-1 px-3 rounded-md text-sm font-semibold text-[var(--brand)] hover:bg-[var(--brand-soft)]"
-            >
-              {showPassword ? 'Sembunyikan' : 'Tampilkan'}
-            </button>
-          </div>
+          <PasswordField
+            inputRef={passwordInputRef}
+            id="f-password"
+            name="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: '' }));
+            }}
+            invalid={Boolean(fieldErrors.password)}
+            describedBy={fieldErrors.password ? 'err-password' : undefined}
+            disabled={submitting}
+          />
           <div className="mt-1 flex items-center justify-end">
             <Link
               to="/lupa-password?role=user"
