@@ -37,6 +37,8 @@ export function CampusMap({
   const targetMarkerRef = useRef(null);
   const lastValidLatLngRef = useRef({ lat: -6.40827, lng: 108.28155 });
   const reportMarkersLayerRef = useRef(null);
+  const reportMarkersMapRef = useRef(new Map());
+  const highlightLayerRef = useRef(null);
   const reportsRef = useRef(reports);
   reportsRef.current = reports;
   const onSelectCoordsRef = useRef(onSelectCoords);
@@ -141,6 +143,8 @@ export function CampusMap({
       mapRef.current = null;
       targetMarkerRef.current = null;
       reportMarkersLayerRef.current = null;
+      highlightLayerRef.current = null;
+      reportMarkersMapRef.current.clear();
     };
   }, [interactiveTarget]);
 
@@ -158,26 +162,70 @@ export function CampusMap({
     }
   }, [selectedCoords]);
 
-  // Fokus kamera peta ketika ada permintaan focusMapOn
+  // Invalidate ukuran peta & fokus kamera + highlight pin target saat tab peta dibuka
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !focusTarget) return;
-    const lat = Number(focusTarget.lat);
-    const lng = Number(focusTarget.lng);
-    const zoom = Number(focusTarget.zoom) || 18;
-    if (Number.isFinite(lat) && Number.isFinite(lng)) {
-      map.setView([lat, lng], zoom);
-    }
-  }, [focusTarget]);
+    if (!map || !visible) return;
 
-  // Invalidate ukuran peta saat container baru terlihat dari kondisi hidden
-  useEffect(() => {
-    if (!visible || !mapRef.current) return;
     const frame = requestAnimationFrame(() => {
-      mapRef.current?.invalidateSize();
+      map.invalidateSize({ animate: false });
+
+      if (!focusTarget) return;
+      const lat = Number(focusTarget.lat);
+      const lng = Number(focusTarget.lng);
+      const zoom = Math.max(Number(focusTarget.zoom) || 19, 19);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+      map.flyTo([lat, lng], zoom, { animate: true, duration: 0.65 });
+
+      if (!highlightLayerRef.current) {
+        highlightLayerRef.current = L.layerGroup().addTo(map);
+      }
+      highlightLayerRef.current.clearLayers();
+
+      // Lingkaran highlight ganda agar titik laporan langsung terlihat mencolok
+      L.circleMarker([lat, lng], {
+        radius: 26,
+        color: '#3b82f6',
+        weight: 2.5,
+        opacity: 0.9,
+        fillColor: '#3b82f6',
+        fillOpacity: 0.18,
+        interactive: false,
+      }).addTo(highlightLayerRef.current);
+
+      L.circleMarker([lat, lng], {
+        radius: 15,
+        color: '#f59e0b',
+        weight: 3,
+        opacity: 1,
+        fillColor: '#f59e0b',
+        fillOpacity: 0.25,
+        interactive: false,
+      }).addTo(highlightLayerRef.current);
+
+      // Buka popup marker laporan yang sesuai (berdasarkan ID atau koordinat terdekat)
+      const targetId = focusTarget.reportId ?? focusTarget.id;
+      let matched = targetId != null ? reportMarkersMapRef.current.get(String(targetId)) : null;
+      if (!matched) {
+        let bestDist = 0.0002;
+        for (const entry of reportMarkersMapRef.current.values()) {
+          const dist = Math.hypot(entry.lat - lat, entry.lng - lng);
+          if (dist < bestDist) {
+            bestDist = dist;
+            matched = entry;
+          }
+        }
+      }
+      if (matched?.marker) {
+        setTimeout(() => {
+          matched.marker.openPopup();
+        }, 250);
+      }
     });
+
     return () => cancelAnimationFrame(frame);
-  }, [visible]);
+  }, [focusTarget, visible, reports]);
 
   // Render pin seluruh laporan pada layer group
   useEffect(() => {
@@ -238,6 +286,7 @@ export function CampusMap({
           </div>
         </div>
       `);
+      reportMarkersMapRef.current.set(String(rep.id), { marker, lat, lng, report: rep });
       marker.addTo(layer);
     });
   }, [reports]);
