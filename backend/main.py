@@ -41,6 +41,215 @@ app.add_middleware(
 )
 
 os.makedirs("uploads", exist_ok=True)
+
+
+# =========================================================
+# ADMIN UNIQUE INVITE CODE + EMAIL DELIVERY (@polindra.ac.id)
+# =========================================================
+import hashlib as _inv_hashlib
+import json as _inv_json
+import secrets as _inv_secrets
+import smtplib as _inv_smtplib
+from datetime import datetime as _inv_dt, timedelta as _inv_td, timezone as _inv_tz
+from email.message import EmailMessage as _InvEmailMessage
+from pathlib import Path as _InvPath
+
+_INVITE_FALLBACK_FILE = _InvPath(__file__).resolve().parent / "admin_invites_store.json"
+
+class _AdminInviteRequest(BaseModel):
+    email: str
+    name: Optional[str] = "Petugas Sarpras"
+
+class _AdminInviteVerify(BaseModel):
+    email: str
+    invite_code: str
+
+def _normalize_campus_email(raw_email: str) -> str:
+    email = (raw_email or "").strip().lower()
+    allowed_domain = os.getenv("ADMIN_ALLOWED_DOMAIN", "polindra.ac.id").strip().lower()
+    allowed_team = {'mohamadrizki040704@gmail.com', 'ibrahimmovik.dev@gmail.com', 'd0n24kky@gmail.com', 'mfadilfaiz17@gmail.com'}
+    if "@" not in email or (not email.endswith(f"@{allowed_domain}") and email not in allowed_team):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Gunakan email kampus (@{allowed_domain}) atau email tim yang terdaftar.",
+        )
+    return email
+
+def _hash_invite(code: str) -> str:
+    return _inv_hashlib.sha256(code.strip().upper().encode("utf-8")).hexdigest()
+
+def _save_invite_record(email: str, code_hash: str, expires_at: _inv_dt):
+    db_url = os.getenv("DATABASE_URL", "")
+    if db_url:
+        try:
+            with psycopg.connect(db_url) as conn:
+                with conn.cursor() as cur:
+                    cur.execute("""
+                        CREATE TABLE IF NOT EXISTS admin_invite_codes (
+                            id SERIAL PRIMARY KEY,
+                            email VARCHAR(255) NOT NULL,
+                            code_hash VARCHAR(64) NOT NULL,
+                            expires_at TIMESTAMPTZ NOT NULL,
+                            used BOOLEAN NOT NULL DEFAULT FALSE,
+                            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                        )
+                    """)
+                    cur.execute(
+                        "UPDATE admin_invite_codes SET used = TRUE WHERE email = %s AND used = FALSE",
+                        (email,),
+                    )
+                    cur.execute(
+                        "INSERT INTO admin_invite_codes (email, code_hash, expires_at) VALUES (%s, %s, %s)",
+                        (email, code_hash, expires_at),
+                    )
+                conn.commit()
+                return
+        except Exception as db_err:
+            print("[INVITE-DB-FALLBACK]", db_err)
+
+    records = []
+    if _INVITE_FALLBACK_FILE.exists():
+        try:
+            records = _inv_json.loads(_INVITE_FALLBACK_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            records = []
+    for r in records:
+        if r.get("email") == email:
+            r["used"] = True
+    records.append({
+        "email": email,
+        "code_hash": code_hash,
+        "expires_at": expires_at.isoformat(),
+        "used": False,
+    })
+    _INVITE_FALLBACK_FILE.write_text(_inv_json.dumps(records, indent=2), encoding="utf-8")
+
+def _consume_invite_record(email: str, code_hash: str) -> bool:
+    now = _inv_dt.now(_inv_tz.utc)
+    db_url = os.getenv("DATABASE_URL", "")
+    if db_url:
+        try:
+            with psycopg.connect(db_url) as conn:
+                with conn.cursor() as cur:
+                    cur.execute("""
+                        SELECT id, expires_at FROM admin_invite_codes
+                        WHERE email = %s AND code_hash = %s AND used = FALSE
+                        ORDER BY id DESC LIMIT 1
+                    """, (email, code_hash))
+                    row = cur.fetchone()
+                    if row:
+                        rec_id = row["id"] if isinstance(row, dict) else row[0]
+                        exp = row["expires_at"] if isinstance(row, dict) else row[1]
+                        if exp.tzinfo is None:
+                            exp = exp.replace(tzinfo=_inv_tz.utc)
+                        if exp >= now:
+                            cur.execute("UPDATE admin_invite_codes SET used = TRUE WHERE id = %s", (rec_id,))
+                            conn.commit()
+                            return True
+        except Exception as db_err:
+            print("[INVITE-VERIFY-FALLBACK]", db_err)
+
+    if _INVITE_FALLBACK_FILE.exists():
+        try:
+            records = _inv_json.loads(_INVITE_FALLBACK_FILE.read_text(encoding="utf-8"))
+            for r in reversed(records):
+                if r.get("email") == email and r.get("code_hash") == code_hash and not r.get("used"):
+                    exp = _inv_dt.fromisoformat(r["expires_at"])
+                    if exp.tzinfo is None:
+                        exp = exp.replace(tzinfo=_inv_tz.utc)
+                    if exp >= now:
+                        r["used"] = True
+                        _INVITE_FALLBACK_FILE.write_text(_inv_json.dumps(records, indent=2), encoding="utf-8")
+                        return True
+        except Exception:
+            pass
+    return False
+
+def _send_invite_email(to_email: str, name: str, code: str) -> bool:
+    smtp_host = os.getenv("SMTP_HOST", "smtp.gmail.com").strip()
+    smtp_port = int(os.getenv("SMTP_PORT", "587"))
+    smtp_user = os.getenv("SMTP_USER", "").strip()
+    smtp_pass = os.getenv("SMTP_PASS", "").strip()
+    smtp_from = os.getenv("SMTP_FROM", smtp_user or "noreply@polindra.ac.id").strip()
+
+    if not smtp_user or not smtp_pass:
+        print(f"\n[REPORTLOOP-INVITE] Tujuan: {to_email} | Kode Unik: {code} (SMTP belum diisi di backend/.env)\n")
+        return False
+
+    msg = _InvEmailMessage()
+    msg["Subject"] = "[ReportLoop Polindra] Kode Undangan Pendaftaran Admin Sarpras"
+    msg["From"] = smtp_from
+    msg["To"] = to_email
+    msg.set_content(
+        f"Halo {name or 'Petugas Sarpras'},\n\n"
+        f"Berikut kode undangan unik untuk pendaftaran akun Admin Sarpras ReportLoop Politeknik Negeri Indramayu:\n\n"
+        f"    {code}\n\n"
+        f"Kode ini hanya berlaku untuk email {to_email}, bersifat sekali pakai, dan kedaluwarsa dalam 15 menit.\n"
+    )
+    msg.add_alternative(f"""
+    <div style="font-family:sans-serif;max-width:480px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:14px;">
+      <h2 style="margin:0 0 8px;color:#0f172a;">ReportLoop — Sarpras Polindra</h2>
+      <p style="color:#475569;font-size:14px;">Halo <strong>{name or 'Petugas Sarpras'}</strong>, gunakan kode undangan unik berikut untuk menyelesaikan pendaftaran akun Admin:</p>
+      <div style="margin:18px 0;padding:14px;background:#eff6ff;border:1px dashed #2563eb;border-radius:10px;text-align:center;font-size:22px;font-weight:800;letter-spacing:3px;color:#1d4ed8;">
+        {code}
+      </div>
+      <p style="color:#64748b;font-size:12px;">Terikat pada email: <strong>{to_email}</strong> • Berlaku 15 menit • Sekali pakai.</p>
+    </div>
+    """, subtype="html")
+
+    if smtp_port == 465:
+        with _inv_smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=15) as server:
+            server.login(smtp_user, smtp_pass)
+            server.send_message(msg)
+    else:
+        with _inv_smtplib.SMTP(smtp_host, smtp_port, timeout=15) as server:
+            server.starttls()
+            server.login(smtp_user, smtp_pass)
+            server.send_message(msg)
+    return True
+
+@app.post("/api/auth/admin/request-invite")
+def request_admin_invite(payload: _AdminInviteRequest):
+    email = _normalize_campus_email(payload.email)
+    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    p1 = "".join(_inv_secrets.choice(alphabet) for _ in range(4))
+    p2 = "".join(_inv_secrets.choice(alphabet) for _ in range(4))
+    unique_code = f"SPR-{p1}-{p2}"
+    expires_at = _inv_dt.now(_inv_tz.utc) + _inv_td(minutes=15)
+
+    _save_invite_record(email, _hash_invite(unique_code), expires_at)
+
+    try:
+        sent = _send_invite_email(email, payload.name or "Petugas Sarpras", unique_code)
+    except Exception as mail_err:
+        raise HTTPException(status_code=502, detail=f"Gagal mengirim email kode undangan: {mail_err}")
+
+    if sent:
+        return {
+            "ok": True,
+            "delivery": "smtp",
+            "message": f"Kode undangan unik telah dikirim ke {email}. Cek kotak masuk/spam Anda.",
+        }
+    return {
+        "ok": True,
+        "delivery": "preview",
+        "preview_code": unique_code,
+        "message": f"SMTP belum dikonfigurasi di backend/.env. Kode simulasi untuk {email}: {unique_code}",
+    }
+
+@app.post("/api/auth/admin/verify-invite")
+def verify_admin_invite(payload: _AdminInviteVerify):
+    email = _normalize_campus_email(payload.email)
+    code = (payload.invite_code or "").strip().upper()
+    if not code:
+        raise HTTPException(status_code=400, detail="Kode undangan wajib diisi.")
+    if not _consume_invite_record(email, _hash_invite(code)):
+        raise HTTPException(
+            status_code=400,
+            detail="Kode undangan tidak valid, sudah terpakai, kedaluwarsa, atau bukan milik email ini.",
+        )
+    return {"ok": True, "email": email}
+
 app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 
 
@@ -516,3 +725,24 @@ if not _FE_DIR.exists():
     _FE_DIR = _Path(__file__).resolve().parents[2] / "frontend"
 if _FE_DIR.exists():
     app.mount("/", _StaticFiles(directory=str(_FE_DIR), html=True), name="frontend")
+
+
+# =========================================================
+# SERVE REACT BUILD (frontend/dist) UNTUK AKSES TIM VIA PORT 8000
+# =========================================================
+from fastapi.responses import FileResponse as _SpaFileResponse
+
+_DIST_DIR = _InvPath(__file__).resolve().parent.parent / "frontend" / "dist"
+if _DIST_DIR.exists():
+    _ASSETS_DIR = _DIST_DIR / "assets"
+    if _ASSETS_DIR.exists():
+        app.mount("/assets", StaticFiles(directory=str(_ASSETS_DIR)), name="react_assets")
+
+    @app.get("/{full_path:path}")
+    def _serve_react_spa(full_path: str):
+        if full_path.startswith("api/") or full_path.startswith("uploads/"):
+            raise HTTPException(status_code=404, detail="Not Found")
+        candidate = (_DIST_DIR / full_path).resolve()
+        if full_path and candidate.is_file() and str(candidate).startswith(str(_DIST_DIR.resolve())):
+            return _SpaFileResponse(str(candidate))
+        return _SpaFileResponse(str(_DIST_DIR / "index.html"))

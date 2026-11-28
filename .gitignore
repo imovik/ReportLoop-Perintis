@@ -7,4 +7,9 @@ dist/
 
 # Abaikan semua file dokumentasi .md kecuali README.md
 *.md
-!README.md
+!README.mdbackend/.env
+backend/admin_invites_store.json
+*.bak*
+__pycache__/
+*.pyc
+backend/uploads/*
