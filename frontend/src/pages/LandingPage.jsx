@@ -511,7 +511,7 @@ export function LandingPage() {
                 Pantau laporan aktif atau masuk untuk memberi dukungan.
               </p>
             </div>
-            <Link to={isUser ? '/user#papan' : '/masuk'} className="btn btn-ghost shrink-0 min-h-[44px]">
+            <Link to={isUser ? '/user#papan' : '/masuk'} className="btn btn-ghost w-full sm:w-auto shrink-0 min-h-[44px] text-center">
               {isUser ? 'Buka Papan Laporan Lengkap' : 'Masuk untuk Memberi Dukungan'}
             </Link>
           </div>
@@ -573,11 +573,11 @@ export function LandingPage() {
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-col sm:flex-row items-stretch gap-2">
                         <button
                           type="button"
                           onClick={() => setSelectedReportId(r.id)}
-                          className="btn btn-sm btn-ghost flex-1 min-h-[44px] cursor-pointer"
+                          className="btn btn-sm btn-ghost w-full sm:flex-1 min-h-[44px] px-2 text-xs sm:text-sm whitespace-nowrap cursor-pointer"
                         >
                           Detail
                         </button>
@@ -585,7 +585,7 @@ export function LandingPage() {
                           type="button"
                           onClick={() => handleUpvoteClick(r.id)}
                           aria-pressed={upvoted}
-                          className={`btn btn-sm flex-1 min-h-[44px] cursor-pointer ${upvoted ? 'btn-primary' : 'btn-ghost'}`}
+                          className={`btn btn-sm w-full sm:flex-1 min-h-[44px] px-2 text-xs sm:text-sm whitespace-nowrap cursor-pointer ${upvoted ? 'btn-primary' : 'btn-ghost'}`}
                         >
                           {upvoted ? 'Didukung' : '+1 Dukungan'}
                         </button>
