@@ -45,6 +45,7 @@ export default function LiveCameraModal({ isOpen, onClose, onCapture }) {
   const streamRef = useRef(null);
 
   const [facingMode, setFacingMode] = useState("environment");
+  const [isMirrored, setIsMirrored] = useState(true);
   const [previewUrl, setPreviewUrl] = useState(null);
   const [capturedFile, setCapturedFile] = useState(null);
   const [cameraError, setCameraError] = useState("");
@@ -84,6 +85,11 @@ export default function LiveCameraModal({ isOpen, onClose, onCapture }) {
         stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
       }
       streamRef.current = stream;
+      const track = stream.getVideoTracks()[0];
+      const settings = track?.getSettings?.() || {};
+      const label = (track?.label || "").toLowerCase();
+      const isBackCam = settings.facingMode === "environment" || /back|rear|belakang/.test(label);
+      setIsMirrored(!isBackCam);
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
@@ -108,7 +114,13 @@ export default function LiveCameraModal({ isOpen, onClose, onCapture }) {
     canvas.height = vh;
 
     const ctx = canvas.getContext("2d");
+    ctx.save();
+    if (isMirrored) {
+      ctx.translate(vw, 0);
+      ctx.scale(-1, 1);
+    }
     ctx.drawImage(video, 0, 0, vw, vh);
+    ctx.restore();
 
     canvas.toBlob(
       async (blob) => {
@@ -185,7 +197,7 @@ export default function LiveCameraModal({ isOpen, onClose, onCapture }) {
             <img
               src={previewUrl}
               alt="Hasil foto live"
-              className="h-full w-full object-cover"
+              className={`h-full w-full object-cover ${isMirrored ? "-scale-x-100" : ""}`}
             />
           ) : (
             <video
